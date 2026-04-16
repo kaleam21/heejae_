@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>뱅크샐러드 → 가계부</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f0f0f;--bg2:#1a1a1a;--bg3:#242424;
+  --border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.15);
+  --text:#f0f0f0;--text2:#999;--text3:#555;
+  --green:#4ade80;--green-bg:rgba(74,222,128,0.08);
+  --red:#f87171;--red-bg:rgba(248,113,113,0.08);
+  --blue:#60a5fa;--blue-bg:rgba(96,165,250,0.08);
+  --radius:12px;--radius-sm:8px;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;line-height:1.6}
+.wrap{max-width:780px;margin:0 auto;padding:3rem 1.5rem 6rem}
+.badge{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);display:block;margin-bottom:.75rem}
+h1{font-size:30px;font-weight:700;letter-spacing:-.03em;margin-bottom:.5rem}
+.sub{font-size:14px;color:var(--text2)}
+.header{margin-bottom:3rem}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;margin-bottom:1.5rem}
+.drop-zone{border:1.5px dashed var(--border2);border-radius:var(--radius);padding:3rem 1.5rem;text-align:center;cursor:pointer;transition:all .2s}
+.drop-zone:hover,.drop-zone.over{border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.03)}
+.drop-icon{font-size:36px;margin-bottom:12px;display:block}
+.drop-label{font-size:14px;color:var(--text2)}
+.drop-sub{font-size:12px;color:var(--text3);margin-top:6px}
+#file-input{display:none}
+.loaded-box{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--green-bg);border:1px solid rgba(74,222,128,.2);border-radius:var(--radius-sm);font-size:13px;color:var(--green);margin-top:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1.25rem}
+.stat{background:var(--bg3);border-radius:var(--radius-sm);padding:1rem;border:1px solid var(--border)}
+.stat-label{font-size:11px;color:var(--text3);margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em;font-weight:500}
+.stat-val{font-size:20px;font-weight:700}
+.stat-val.g{color:var(--green)}.stat-val.r{color:var(--red)}
+.preview-wrap{max-height:260px;overflow-y:auto;border-radius:var(--radius-sm);border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{padding:7px 10px;text-align:left;color:var(--text3);border-bottom:1px solid var(--border);font-weight:500;white-space:nowrap;position:sticky;top:0;background:var(--bg2)}
+td{padding:7px 10px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--bg3)}
+.badge-in{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:500;background:var(--green-bg);color:var(--green)}
+.badge-out{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:500;background:var(--red-bg);color:var(--red)}
+.map-grid{display:grid;grid-template-columns:1fr 20px 1fr;gap:8px;align-items:center;margin-bottom:7px;font-size:13px}
+.map-from{padding:6px 10px;background:var(--bg3);border-radius:var(--radius-sm);color:var(--text2);border:1px solid var(--border);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.map-arrow{color:var(--text3);text-align:center}
+.map-select{width:100%;padding:6px 8px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius-sm);color:var(--text);font-size:12px;font-family:inherit;cursor:pointer;appearance:none}
+.tab-row{display:flex;border-bottom:1px solid var(--border);margin-bottom:1.25rem}
+.tab{padding:8px 16px;font-size:13px;cursor:pointer;color:var(--text2);border-bottom:2px solid transparent;margin-bottom:-1px;transition:color .15s}
+.tab:hover{color:var(--text)}.tab.on{color:var(--text);border-bottom-color:var(--text);font-weight:500}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:11px 22px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:transparent;color:var(--text);font-size:14px;font-weight:500;cursor:pointer;transition:all .15s;font-family:inherit}
+.btn:hover{background:var(--bg3)}.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--text);color:var(--bg);border-color:transparent;font-weight:700}
+.btn-primary:hover{background:#d0d0d0}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:1.25rem}
+.info{background:var(--blue-bg);border:1px solid rgba(96,165,250,.2);border-radius:var(--radius-sm);padding:12px 14px;font-size:12px;color:var(--blue);margin-bottom:1rem;line-height:1.6}
+.hidden{display:none!important}
+.num-r{text-align:right;font-variant-numeric:tabular-nums;font-size:12px}
+.dl-banner{background:var(--green-bg);border:1px solid rgba(74,222,128,.25);border-radius:var(--radius-sm);padding:16px;color:var(--green);font-size:14px;font-weight:600;text-align:center;margin-top:1rem}
+@media(max-width:480px){.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <span class="badge">가계부 자동화</span>
+    <h1>뱅크샐러드 → 가계부</h1>
+    <p class="sub">엑셀 파일 업로드 한 번으로 완성된 가계부 엑셀을 받아요</p>
+  </div>
+
+  <div class="card" id="step1">
+    <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <span class="drop-icon">📂</span>
+      <div class="drop-label">뱅크샐러드 엑셀 파일을 여기에 드래그하거나 클릭해서 선택</div>
+      <div class="drop-sub">뱅크샐러드 앱 → 전체메뉴 → 내보내기 → 엑셀 저장</div>
+    </div>
+    <input type="file" id="file-input" accept=".xlsx,.xls"/>
+    <div id="loaded-box" class="loaded-box hidden"><span>✓</span><span id="loaded-text"></span></div>
+  </div>
+
+  <div class="card hidden" id="step2">
+    <div class="stats">
+      <div class="stat"><div class="stat-label">유효 거래</div><div class="stat-val" id="s-total">—</div></div>
+      <div class="stat"><div class="stat-label">수입</div><div class="stat-val g" id="s-income">—</div></div>
+      <div class="stat"><div class="stat-label">지출</div><div class="stat-val r" id="s-expense">—</div></div>
+    </div>
+    <div class="tab-row">
+      <div class="tab on" onclick="showTab('preview')">거래내역 미리보기</div>
+      <div class="tab" onclick="showTab('mapping')">카테고리 매핑 수정</div>
+    </div>
+    <div id="tab-preview">
+      <div class="preview-wrap">
+        <table><thead><tr><th>날짜</th><th>구분</th><th>거래처</th><th>금액</th><th>카테고리</th></tr></thead>
+        <tbody id="preview-body"></tbody></table>
+      </div>
+      <div style="font-size:11px;color:var(--text3);margin-top:8px">내계좌이체는 자동 제외됩니다</div>
+    </div>
+    <div id="tab-mapping" class="hidden">
+      <div class="info">뱅크샐러드 소분류 → 가계부 카테고리 매핑이에요. 잘못된 항목만 수정하세요.</div>
+      <div id="map-list"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="generateExcel()">📥 가계부 엑셀 다운로드</button>
+    </div>
+  </div>
+
+  <div id="dl-banner" class="dl-banner hidden">🎉 가계부.xlsx 다운로드 완료! 엑셀로 바로 열어보세요.</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const CATS=['식비','교통비','문화생활비','의류비','의료비','구독료','보험료','통신비','주거비','경조사비','저축과투자','기타'];
+const MONTHS=['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+const CAT_COLORS={'식비':'C0392B','교통비':'2471A3','문화생활비':'7D3C98','의류비':'D35400','의료비':'148F77','구독료':'D4AC0D','보험료':'1E8449','통신비':'1F618D','주거비':'8E44AD','경조사비':'CB4335','저축과투자':'1D8348','기타':'717D7E'};
+
+const DEFAULT_MAP={
+  '식비':'식비','배달':'식비','한식':'식비','일식':'식비','양식':'식비','중식':'식비','분식':'식비','패스트푸드':'식비','고기':'식비','카페/간식':'식비','커피/음료':'식비','기타간식':'식비',
+  '교통':'교통비','대중교통':'교통비','택시':'교통비','시외버스':'교통비','기차':'교통비','항공':'교통비','자동차':'교통비',
+  '온라인쇼핑':'기타','인터넷쇼핑':'기타','서비스구독':'구독료','결제/충전':'기타',
+  '패션/쇼핑':'의류비','뷰티/미용':'의류비','헤어샵':'의류비','패션':'의류비','의류':'의류비',
+  '주거/통신':'주거비','통신':'통신비','주거':'주거비',
+  '문화/여가':'문화생활비','도서':'문화생활비','게임':'문화생활비','영화':'문화생활비','여행/숙박':'문화생활비',
+  '의료/건강':'의료비','병원':'의료비','약국':'의료비',
+  '교육/학습':'기타','경조/선물':'경조사비',
+  '보험':'보험료','보험료':'보험료',
+  '저축':'저축과투자','저축/투자':'저축과투자','투자':'저축과투자',
+  '생활':'기타','마트':'기타','편의점':'기타','금융':'기타','은행':'기타','카드':'기타','미분류':'기타',
+};
+
+let rows=[],userMap={...DEFAULT_MAP},uniqueCats=new Set();
+
+function xlsxDate(v){
+  if(typeof v==='number'){const d=new Date((v-25569)*86400*1000);return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`;}
+  return String(v||'').substring(0,10);
+}
+
+function resolveCat(main,sub){return userMap[sub]||userMap[main]||'기타';}
+
+function parseFile(data){
+  const wb=XLSX.read(data,{type:'array'});
+  let ws=null;
+  for(const n of wb.SheetNames){if(n.includes('거래')||n.includes('내역')){ws=wb.Sheets[n];break;}}
+  if(!ws)for(const n of wb.SheetNames){const r=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''});if(r.length>20){ws=wb.Sheets[n];break;}}
+  if(!ws)return[];
+  const raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+  const result=[];
+  for(const r of raw){
+    if(!r[0]||isNaN(Number(r[0])))continue;
+    const type=String(r[2]||'').trim();
+    const main=String(r[3]||'').trim();
+    const sub=String(r[4]||'').trim();
+    const name=String(r[5]||'').trim();
+    const amt=Number(r[6]||0);
+    const acct=String(r[8]||'').trim();
+    const date=xlsxDate(r[0]);
+    if(!name||amt===0)continue;
+    if(type==='이체')continue;
+    if(main==='카드대금')continue;
+    const key=sub||main;
+    if(type==='수입'){result.push({date,type:'수입',name,amount:Math.abs(amt),cat:'수입',acct});}
+    else if(type==='지출'){uniqueCats.add(key);result.push({date,type:'지출',name,amount:Math.abs(amt),origCat:key,cat:resolveCat(main,sub),acct});}
+  }
+  return result;
+}
+
+const dz=document.getElementById('drop-zone');
+const fi=document.getElementById('file-input');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');if(e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0])});
+fi.addEventListener('change',e=>{if(e.target.files[0])loadFile(e.target.files[0])});
+
+function loadFile(file){
+  const reader=new FileReader();
+  reader.onload=e=>{
+    rows=parseFile(new Uint8Array(e.target.result));
+    if(!rows.length){alert('거래내역을 찾지 못했어요.');return;}
+    document.getElementById('loaded-text').textContent=`${file.name}  ·  ${rows.length}건`;
+    document.getElementById('loaded-box').classList.remove('hidden');
+    renderStats();renderPreview();renderMapping();
+    document.getElementById('step2').classList.remove('hidden');
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function renderStats(){
+  const inc=rows.filter(r=>r.type==='수입').reduce((a,r)=>a+r.amount,0);
+  const exp=rows.filter(r=>r.type==='지출').reduce((a,r)=>a+r.amount,0);
+  document.getElementById('s-total').textContent=rows.length+'건';
+  document.getElementById('s-income').textContent=inc.toLocaleString()+'원';
+  document.getElementById('s-expense').textContent=exp.toLocaleString()+'원';
+}
+
+function renderPreview(){
+  const tbody=document.getElementById('preview-body');
+  tbody.innerHTML='';
+  for(const r of rows.slice(0,80)){
+    const tr=document.createElement('tr');
+    const badge=r.type==='수입'?`<span class="badge-in">수입</span>`:`<span class="badge-out">지출</span>`;
+    const sign=r.type==='지출'?'-':'+';
+    tr.innerHTML=`<td>${r.date}</td><td>${badge}</td><td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.name}</td><td class="num-r">${sign}${r.amount.toLocaleString()}원</td><td>${r.type==='수입'?'<span style="color:var(--text3)">—</span>':r.cat}</td>`;
+    tbody.appendChild(tr);
+  }
+  if(rows.length>80){const tr=document.createElement('tr');tr.innerHTML=`<td colspan="5" style="text-align:center;color:var(--text3);font-size:11px;padding:10px">... 외 ${rows.length-80}건</td>`;tbody.appendChild(tr);}
+}
+
+function renderMapping(){
+  const list=document.getElementById('map-list');
+  list.innerHTML='';
+  for(const bc of [...uniqueCats].sort()){
+    const div=document.createElement('div');
+    div.className='map-grid';
+    const cur=userMap[bc]||'기타';
+    const opts=CATS.map(c=>`<option value="${c}"${cur===c?' selected':''}>${c}</option>`).join('');
+    div.innerHTML=`<div class="map-from" title="${bc}">${bc}</div><div class="map-arrow">→</div><select class="map-select" data-from="${bc}" onchange="onMap(this)">${opts}</select>`;
+    list.appendChild(div);
+  }
+}
+
+function onMap(sel){
+  userMap[sel.dataset.from]=sel.value;
+  for(const r of rows)if(r.type==='지출')r.cat=resolveCat('',r.origCat);
+  renderPreview();
+}
+
+function showTab(name){
+  document.getElementById('tab-preview').classList.toggle('hidden',name!=='preview');
+  document.getElementById('tab-mapping').classList.toggle('hidden',name!=='mapping');
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('on',(i===0&&name==='preview')||(i===1&&name==='mapping')));
+}
+
+function s(bg,color,bold,sz,align){
+  return {font:{name:'Arial',sz:sz||10,bold:bold!==false,color:{rgb:color||'FFFFFF'}},fill:{fgColor:{rgb:bg}},alignment:{horizontal:align||'center',vertical:'center',wrapText:true},border:{top:{style:'thin',color:{rgb:'DDDDDD'}},bottom:{style:'thin',color:{rgb:'DDDDDD'}},left:{style:'thin',color:{rgb:'DDDDDD'}},right:{style:'thin',color:{rgb:'DDDDDD'}}}};
+}
+function bs(bg,align){
+  return {font:{name:'Arial',sz:9,bold:false,color:{rgb:'333333'}},fill:{fgColor:{rgb:bg||'FFFFFF'}},alignment:{horizontal:align||'left',vertical:'center'},border:{top:{style:'thin',color:{rgb:'DDDDDD'}},bottom:{style:'thin',color:{rgb:'DDDDDD'}},left:{style:'thin',color:{rgb:'DDDDDD'}},right:{style:'thin',color:{rgb:'DDDDDD'}}}};
+}
+
+function generateExcel(){
+  const wb=XLSX.utils.book_new();
+  const NF='#,##0;(#,##0)';
+
+  // 월별 집계
+  const bm={},cbm={};
+  for(let m=1;m<=12;m++){bm[m]={inc:0,exp:0};cbm[m]={};for(const c of CATS)cbm[m][c]=0;}
+  for(const r of rows){
+    const m=parseInt((r.date||'').split('-')[1]);
+    if(!m||m<1||m>12)continue;
+    if(r.type==='수입')bm[m].inc+=r.amount;
+    if(r.type==='지출'){bm[m].exp+=r.amount;if(cbm[m][r.cat]!==undefined)cbm[m][r.cat]+=r.amount;else cbm[m]['기타']+=r.amount;}
+  }
+
+  // ── 거래내역 ──
+  const txData=[['날짜','구분','거래처','금액','카테고리','계좌'],...rows.map(r=>[r.date,r.type,r.name,r.type==='지출'?-r.amount:r.amount,r.cat,r.acct])];
+  const wsTx=XLSX.utils.aoa_to_sheet(txData);
+  wsTx['!cols']=[{wch:13},{wch:7},{wch:28},{wch:14},{wch:14},{wch:22}];
+  ['A','B','C','D','E','F'].forEach(c=>{if(wsTx[c+'1'])wsTx[c+'1'].s=s('0F3460');});
+  for(let i=2;i<=txData.length;i++){
+    const bg=i%2===0?'F5F5F5':'FFFFFF';
+    const isInc=txData[i-1][1]==='수입';
+    ['A','B','C','D','E','F'].forEach((c,ci)=>{
+      const cell=wsTx[c+i];if(!cell)return;
+      cell.s=bs(bg,ci===3?'right':'left');
+      if(ci===3){cell.z=NF;cell.s.font.color={rgb:isInc?'27AE60':'E74C3C'};}
+      if(ci===1)cell.s.font.color={rgb:isInc?'27AE60':'E74C3C'};
+    });
+  }
+  XLSX.utils.book_append_sheet(wb,wsTx,'거래내역');
+
+  // ── 월별 대시보드 ──
+  const incR=['수입',...Array.from({length:12},(_,i)=>bm[i+1].inc),0];
+  const expR=['지출',...Array.from({length:12},(_,i)=>bm[i+1].exp),0];
+  const netR=['순수입',...Array.from({length:12},(_,i)=>bm[i+1].inc-bm[i+1].exp),0];
+  incR[13]=incR.slice(1,13).reduce((a,b)=>a+b,0);
+  expR[13]=expR.slice(1,13).reduce((a,b)=>a+b,0);
+  netR[13]=netR.slice(1,13).reduce((a,b)=>a+b,0);
+  const wsDash=XLSX.utils.aoa_to_sheet([['항목',...MONTHS,'연간합계'],incR,expR,netR]);
+  wsDash['!cols']=[{wch:14},...Array(13).fill({wch:12})];
+  const DC=['A','B','C','D','E','F','G','H','I','J','K','L','M','N'];
+  DC.forEach(c=>{if(wsDash[c+'1'])wsDash[c+'1'].s=s('0F3460');});
+  DC.forEach((c,i)=>{const cell=wsDash[c+'2'];if(!cell)return;cell.s=i===0?s('27AE60'):s('27AE60','FFFFFF',false,10,'right');if(i>0)cell.z=NF;});
+  DC.forEach((c,i)=>{const cell=wsDash[c+'3'];if(!cell)return;cell.s=i===0?s('E74C3C'):s('E74C3C','FFFFFF',false,10,'right');if(i>0)cell.z=NF;});
+  DC.forEach((c,i)=>{const cell=wsDash[c+'4'];if(!cell)return;const v=netR[i];const bg=(i===0||typeof v!=='number')?'0F3460':v>=0?'1A5C3A':'7B2020';cell.s=s(bg,'FFFFFF',true,10,i===0?'center':'right');if(i>0)cell.z=NF;});
+  XLSX.utils.book_append_sheet(wb,wsDash,'📊 월별 대시보드');
+
+  // ── 카테고리별 ──
+  const catRows=[['카테고리',...MONTHS,'연간합계']];
+  for(const cat of CATS){const r=[cat,...Array.from({length:12},(_,i)=>cbm[i+1][cat]||0),0];r[13]=r.slice(1,13).reduce((a,b)=>a+b,0);catRows.push(r);}
+  const totR=['합계',...Array.from({length:12},(_,i)=>CATS.reduce((a,c)=>a+(cbm[i+1][c]||0),0)),0];
+  totR[13]=totR.slice(1,13).reduce((a,b)=>a+b,0);
+  catRows.push(totR);
+  const wsCat=XLSX.utils.aoa_to_sheet(catRows);
+  wsCat['!cols']=[{wch:14},...Array(13).fill({wch:12})];
+  DC.forEach(c=>{if(wsCat[c+'1'])wsCat[c+'1'].s=s('0F3460');});
+  for(let ri=0;ri<CATS.length;ri++){
+    const row=ri+2;const cat=CATS[ri];const bg=CAT_COLORS[cat]||'717D7E';
+    DC.forEach((c,ci)=>{const cell=wsCat[c+row];if(!cell)return;
+      if(ci===0)cell.s=s(bg);
+      else if(ci===13){cell.s=s('1A1A2E','FFFFFF',true,10,'right');cell.z=NF;}
+      else{cell.s=bs(ri%2===0?'F5F5F5':'FFFFFF','right');cell.z=NF;}
+    });
+  }
+  const tRow=CATS.length+2;
+  DC.forEach((c,ci)=>{const cell=wsCat[c+tRow];if(!cell)return;cell.s=s('0F3460','FFFFFF',true,10,ci===0?'center':'right');if(ci>0)cell.z=NF;});
+  XLSX.utils.book_append_sheet(wb,wsCat,'🗂️ 카테고리별');
+
+  // ── 고정비 ──
+  const fixData=[['서비스명','카테고리','월금액','결제일','결제수단','메모'],['넷플릭스','구독료',17000,'매월 15일','현대카드','스탠다드'],['쿠팡 와우','구독료',7890,'매월 5일','카카오뱅크',''],['LGU+','통신비',69000,'매월 20일','자동이체','무제한'],['월세','주거비',600000,'매월 1일','국민은행',''],['실손보험','보험료',32000,'매월 25일','자동이체',''],['','','','','',''],['월 고정비 합계','',725790,'','','']];
+  const wsFix=XLSX.utils.aoa_to_sheet(fixData);
+  wsFix['!cols']=[{wch:22},{wch:14},{wch:13},{wch:13},{wch:18},{wch:24}];
+  ['A','B','C','D','E','F'].forEach(c=>{if(wsFix[c+'1'])wsFix[c+'1'].s=s('0F3460');});
+  for(let ri=2;ri<=6;ri++){const bg=ri%2===0?'F5F5F5':'FFFFFF';['A','B','C','D','E','F'].forEach((c,ci)=>{const cell=wsFix[c+ri];if(!cell)return;cell.s=bs(bg,ci===2?'right':'left');if(ci===2)cell.z='#,##0';});}
+  if(wsFix['A8'])wsFix['A8'].s=s('0F3460');
+  if(wsFix['C8']){wsFix['C8'].s=s('27AE60','FFFFFF',true,11,'right');wsFix['C8'].z='#,##0';}
+  ['B8','D8','E8','F8'].forEach(c=>{if(wsFix[c])wsFix[c].s=s('0F3460');});
+  XLSX.utils.book_append_sheet(wb,wsFix,'🔒 고정비');
+
+  // ── 자산현황 ──
+  const assetData=[['계좌명','은행','잔액','메모'],['KB나라사랑우대통장','국민은행',30000,''],['토스뱅크 통장','토스뱅크',157504,''],['머니박스','토스뱅크',30303,'비상금'],['SUPER주거래통장','우리은행',0,''],['저축예금','NH농협',2503,''],['','','',''],['총 자산','',220340,'']];
+  const wsAsset=XLSX.utils.aoa_to_sheet(assetData);
+  wsAsset['!cols']=[{wch:26},{wch:16},{wch:16},{wch:28}];
+  ['A','B','C','D'].forEach(c=>{if(wsAsset[c+'1'])wsAsset[c+'1'].s=s('0F3460');});
+  for(let ri=2;ri<=6;ri++){const bg=ri%2===0?'F5F5F5':'FFFFFF';['A','B','C','D'].forEach((c,ci)=>{const cell=wsAsset[c+ri];if(!cell)return;cell.s=bs(bg,ci===2?'right':'left');if(ci===2)cell.z='#,##0';});}
+  if(wsAsset['A8'])wsAsset['A8'].s=s('27AE60');
+  if(wsAsset['C8']){wsAsset['C8'].s=s('27AE60','FFFFFF',true,11,'right');wsAsset['C8'].z='#,##0';}
+  ['B8','D8'].forEach(c=>{if(wsAsset[c])wsAsset[c].s=s('27AE60');});
+  XLSX.utils.book_append_sheet(wb,wsAsset,'💰 자산현황');
+
+  XLSX.writeFile(wb,'가계부.xlsx');
+  document.getElementById('dl-banner').classList.remove('hidden');
+}
+</script>
+</body>
+</html>
